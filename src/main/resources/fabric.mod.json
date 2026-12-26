@@ -1,0 +1,31 @@
+{
+	"schemaVersion": 1,
+	"id": "stw",
+	"version": "${version}",
+	"name": "STW",
+	"description": "Build your own spin-the-wheel rewards for survival and SMP servers: items, effects, cooldowns, costs and an in-game editor.",
+	"authors": [
+		"j4tm"
+	],
+	"contact": {
+		"sources": "https://github.com/Tyler7x1/stw",
+		"issues": "https://github.com/Tyler7x1/stw/issues"
+	},
+	"license": "LGPL-3.0-only",
+	"icon": "assets/stw/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.j4tm.stw.STW"
+		],
+		"client": [
+			"com.j4tm.stw.client.STWClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

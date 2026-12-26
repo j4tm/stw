@@ -1,0 +1,70 @@
+package com.j4tm.stw.client;
+
+import com.j4tm.stw.EditPayload;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+
+import java.util.Comparator;
+import java.util.List;
+
+public class EffectPickerScreen extends Screen {
+    private static final int SIZE = 12;
+
+    private final Screen parent;
+    private int page = 0;
+
+    public EffectPickerScreen(Screen parent) {
+        super(Component.literal("Pick an effect"));
+        this.parent = parent;
+    }
+
+    private void button(Component label, int x, int y, int w, Runnable run) {
+        addRenderableWidget(Button.builder(label, b -> run.run()).bounds(x, y, w, 20).build());
+    }
+
+    @Override
+    protected void init() {
+        List<Identifier> effects = BuiltInRegistries.MOB_EFFECT.keySet().stream()
+                .sorted(Comparator.comparing(Identifier::toString))
+                .toList();
+        int last = (effects.size() - 1) / SIZE;
+        page = Math.max(0, Math.min(page, last));
+        int cx = width / 2;
+
+        for (int i = 0; i < SIZE && page * SIZE + i < effects.size(); i++) {
+            Identifier id = effects.get(page * SIZE + i);
+            Component name = BuiltInRegistries.MOB_EFFECT.get(id).orElseThrow()
+                    .value().getDisplayName();
+            button(name, cx - 154 + (i % 2) * 156, 24 + (i / 2) * 22, 152, () -> {
+                ClientPlayNetworking.send(new EditPayload(14, -1, id.toString()));
+                onClose();
+            });
+        }
+
+        button(Component.literal("< Page"), cx - 154, 164, 60, () -> { page--; rebuildWidgets(); });
+        button(Component.literal("Back"), cx - 40, 164, 80, this::onClose);
+        button(Component.literal("Page >"), cx + 94, 164, 60, () -> { page++; rebuildWidgets(); });
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
+        graphics.centeredText(font, "Choose an effect", width / 2, 8, 0xFFFFDD00);
+    }
+
+    @Override
+    public void onClose() {
+        Minecraft.getInstance().setScreenAndShow(parent);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}
