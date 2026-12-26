@@ -1,3 +1,5 @@
+![Inventory Financial Overview](src/main/resources/assets/stw/banner.png)
+
 # STW (Spin The Wheel)
 
 Build your own reward wheels for Minecraft survival and SMP servers.
@@ -25,10 +27,6 @@ Admins need it installed to use the editor.
 | `/stw edit [wheel]` | Open the editor | Admins |
 | `/stw delete <wheel>` | Remove a wheel | Admins |
 | `/stw reload` | Re-read `config/stw.json` | Admins |
-
-## Server rules
-STW is free. Do not sell spins for real money, directly or through
-purchasable items. Follow the Minecraft Usage Guidelines.
 
 ## License
 LGPL-3.0-only. Copyright (C) 2026 j4tm. See `LICENSE` and `COPYING`.
