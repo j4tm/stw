@@ -23,6 +23,8 @@ import net.minecraft.world.item.component.CustomData;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,7 +33,7 @@ import java.util.Set;
 
 public class Config {
     public record Reward(String item, int count, int weight, JsonElement stack,
-                         String effect, Integer seconds, Integer level) {
+            String effect, Integer seconds, Integer level) {
         public Reward(String item, int count, int weight, JsonElement stack) {
             this(item, count, weight, stack, null, null, null);
         }
@@ -46,9 +48,11 @@ public class Config {
     }
 
     public record Wheel(int cooldownMinutes, String costItem, int costAmount,
-                        List<Reward> rewards, JsonElement costStack) {}
+            List<Reward> rewards, JsonElement costStack) {
+    }
 
-    public record Data(int version, Map<String, Wheel> wheels) {}
+    public record Data(int version, Map<String, Wheel> wheels) {
+    }
 
     public static final int VERSION = 2;
     private static final Set<String> RESERVED = Set.of("edit", "reload", "create", "delete", "odds");
@@ -127,12 +131,32 @@ public class Config {
         if (broken) {
             return false;
         }
+
+        Path target = file();
+        Path temp = target.resolveSibling("stw.json.tmp");
+
         try {
             check(next);
-            Files.writeString(file(), GSON.toJson(next));
+            Files.writeString(temp, GSON.toJson(next));
+
+            try {
+                Files.move(temp, target,
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temp, target,
+                        StandardCopyOption.REPLACE_EXISTING);
+            }
+
             data = next;
             return true;
         } catch (IOException | RuntimeException e) {
+            try {
+                Files.deleteIfExists(temp);
+            } catch (IOException cleanupError) {
+                e.addSuppressed(cleanupError);
+            }
+
             STW.LOGGER.error("Could not save stw.json", e);
             return false;
         }
@@ -227,30 +251,51 @@ public class Config {
     }
 
     private static void check(Data d) {
+        if (d == null || d.wheels() == null) {
+            throw new IllegalArgumentException("Config or wheels cannot be null");
+        }
+
         if (d.version() != VERSION) {
             throw new IllegalArgumentException("Unsupported config version: " + d.version());
         }
+
         if (!d.wheels().containsKey("daily")) {
             throw new IllegalArgumentException("A wheel called daily is required");
         }
+
         d.wheels().forEach((name, w) -> {
             if (!validName(name)) {
                 throw new IllegalArgumentException("Bad wheel name: " + name);
             }
+
+            if (w == null) {
+                throw new IllegalArgumentException(name + ": wheel cannot be null");
+            }
+
             if (w.cooldownMinutes() < 0 || w.costAmount() < 0
                     || (w.cooldownMinutes() == 0 && w.costAmount() == 0)) {
                 throw new IllegalArgumentException(name + ": needs a cooldown or a cost");
             }
+
             checkId(w.costItem());
-            if (w.rewards().isEmpty() || w.rewards().size() > 16) {
+
+            if (w.rewards() == null || w.rewards().isEmpty()
+                    || w.rewards().size() > 16) {
                 throw new IllegalArgumentException(name + ": use 1 to 16 rewards");
             }
+
             for (Reward r : w.rewards()) {
+                if (r == null) {
+                    throw new IllegalArgumentException(name + ": reward cannot be null");
+                }
+
                 if (r.weight() < 1 || r.weight() > 10000) {
                     throw new IllegalArgumentException(name + ": weight must be 1 to 10000");
                 }
+
                 if (r.isEffect()) {
                     checkId(r.effect());
+
                     if (r.seconds() == null || r.seconds() < 1 || r.seconds() > 3600
                             || r.level() == null || r.level() < 1 || r.level() > 5) {
                         throw new IllegalArgumentException(
@@ -258,6 +303,7 @@ public class Config {
                     }
                 } else {
                     checkId(r.item());
+
                     if (r.count() < 1 || r.count() > 64) {
                         throw new IllegalArgumentException("Bad count: " + r.item());
                     }
