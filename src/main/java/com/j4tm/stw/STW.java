@@ -1,3 +1,4 @@
+
 package com.j4tm.stw;
 
 import net.fabricmc.api.ModInitializer;
@@ -26,8 +27,10 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -63,7 +66,7 @@ public class STW implements ModInitializer {
                         return 1;
                     })
                     .then(Commands.literal("edit").requires(Commands.hasPermission(
-                                    new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
+                            new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
                             .executes(context -> {
                                 Editor.start(context.getSource().getPlayerOrException(), "daily");
                                 return 1;
@@ -75,7 +78,7 @@ public class STW implements ModInitializer {
                                         return 1;
                                     })))
                     .then(Commands.literal("create").requires(Commands.hasPermission(
-                                    new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
+                            new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
                             .then(Commands.argument("name", StringArgument.word())
                                     .executes(context -> {
                                         Editor.create(context.getSource().getPlayerOrException(),
@@ -83,7 +86,7 @@ public class STW implements ModInitializer {
                                         return 1;
                                     })))
                     .then(Commands.literal("delete").requires(Commands.hasPermission(
-                                    new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
+                            new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
                             .then(Commands.argument("name", StringArgument.word()).suggests(Suggest.WHEELS)
                                     .executes(context -> {
                                         Editor.delete(context.getSource().getPlayerOrException(),
@@ -91,7 +94,7 @@ public class STW implements ModInitializer {
                                         return 1;
                                     })))
                     .then(Commands.literal("reload").requires(Commands.hasPermission(
-                                    new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
+                            new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
                             .executes(context -> {
                                 String result = Config.load() ? "STW reloaded."
                                         : "Error in stw.json. Old settings kept.";
@@ -134,10 +137,28 @@ public class STW implements ModInitializer {
     }
 
     private static long timeLeft(Properties claims, ServerPlayer player,
-                                 String name, Config.Wheel wheel) {
-        long last = Long.parseLong(claims.getProperty(claimKey(player, name), "0"));
-        return last + Duration.ofMinutes(wheel.cooldownMinutes()).toMillis()
-                - System.currentTimeMillis();
+            String name, Config.Wheel wheel) {
+        String key = claimKey(player, name);
+        long last;
+
+        try {
+            last = Long.parseLong(claims.getProperty(key, "0"));
+        } catch (NumberFormatException e) {
+            STW.LOGGER.warn("Invalid cooldown timestamp for {}", key);
+            claims.remove(key);
+            return 0;
+        }
+
+        if (last < 0) {
+            STW.LOGGER.warn("Negative cooldown timestamp for {}", key);
+            claims.remove(key);
+            return 0;
+        }
+
+        long cooldown = Duration.ofMinutes(wheel.cooldownMinutes()).toMillis();
+        long elapsed = Math.max(0, System.currentTimeMillis() - last);
+
+        return Math.max(0, cooldown - elapsed);
     }
 
     private static void tell(ServerPlayer player, String text) {
@@ -191,8 +212,24 @@ public class STW implements ModInitializer {
             if (claims != null) {
                 claims.setProperty(claimKey(player, name),
                         Long.toString(System.currentTimeMillis()));
-                try (Writer writer = Files.newBufferedWriter(file)) {
-                    claims.store(writer, "STW spins");
+
+                Path temp = file.resolveSibling("stw_daily.properties.tmp");
+
+                try {
+                    try (Writer writer = Files.newBufferedWriter(temp)) {
+                        claims.store(writer, "STW spins");
+                    }
+
+                    try {
+                        Files.move(temp, file,
+                                StandardCopyOption.REPLACE_EXISTING,
+                                StandardCopyOption.ATOMIC_MOVE);
+                    } catch (AtomicMoveNotSupportedException e) {
+                        Files.move(temp, file,
+                                StandardCopyOption.REPLACE_EXISTING);
+                    }
+                } finally {
+                    Files.deleteIfExists(temp);
                 }
             }
 
@@ -215,7 +252,7 @@ public class STW implements ModInitializer {
     }
 
     private static boolean findPayment(ServerPlayer player, Config.Wheel wheel,
-                                       List<ItemStack> payment) {
+            List<ItemStack> payment) {
         ItemStack wanted = Config.costStack(wheel, player.registryAccess());
         if (wanted.isEmpty()) {
             tell(player, "This wheel is unavailable. Tell an admin.");
@@ -263,7 +300,7 @@ public class STW implements ModInitializer {
     }
 
     private static void spin(ServerPlayer player, List<Config.Reward> rewards,
-                             List<ItemStack> stacks, List<Integer> weights) {
+            List<ItemStack> stacks, List<Integer> weights) {
         int total = weights.stream().mapToInt(Integer::intValue).sum();
         int roll = player.getRandom().nextInt(total);
 
@@ -290,8 +327,7 @@ public class STW implements ModInitializer {
     }
 
     public static MutableComponent title() {
-        return Component.literal("STW").withStyle(style ->
-                style.withBold(true).withItalic(true).withColor(0xAA55FF));
+        return Component.literal("STW").withStyle(style -> style.withBold(true).withItalic(true).withColor(0xAA55FF));
     }
 
     public static MutableComponent prefixed(Component message) {
