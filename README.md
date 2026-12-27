@@ -14,7 +14,7 @@ For Fabric, Minecraft 26.4.
 
 ## Install
 Needs Fabric Loader and Fabric API. Install STW on the server.
-Players who also install it see the wheel; others get chat messages.
+Additionally, players who install it on the client side see the wheel; others get chat messages.
 Admins need it installed to use the editor.
 
 ## Commands
