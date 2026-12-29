@@ -1,4 +1,3 @@
-
 package com.j4tm.stw;
 
 import net.fabricmc.api.ModInitializer;
@@ -52,7 +51,10 @@ public class STW implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        ServerLifecycleEvents.SERVER_STARTING.register(server -> Config.load());
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+            Config.usable = false;
+            Config.load();
+        });
         ServerLifecycleEvents.SERVER_STARTED.register(Pending::load);
         ServerTickEvents.END_SERVER_TICK.register(Pending::tick);
         PayloadTypeRegistry.clientboundPlay().register(WheelPayload.TYPE, WheelPayload.CODEC);
@@ -166,6 +168,12 @@ public class STW implements ModInitializer {
     }
 
     private static void spinWheel(ServerPlayer player, String name) {
+        if (!Config.usable) {
+            tell(player, player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)
+                    ? "Spins are paused. Fix stw.json, then run /stw reload."
+                    : "Spins are paused. Tell an admin.");
+            return;
+        }
         Config.Wheel wheel = Config.data.wheels().get(name);
         if (wheel == null) {
             tell(player, "There is no wheel called " + name + ".");
@@ -282,7 +290,7 @@ public class STW implements ModInitializer {
     private static void remind(MinecraftServer server) {
         REMINDED.removeIf(id -> server.getPlayerList().getPlayer(id) == null);
         Config.Wheel daily = Config.data.wheels().get("daily");
-        if (daily.cooldownMinutes() == 0) {
+        if (!Config.usable || daily.cooldownMinutes() == 0) {
             return;
         }
         try {

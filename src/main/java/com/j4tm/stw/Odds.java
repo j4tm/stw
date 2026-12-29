@@ -1,4 +1,3 @@
-
 package com.j4tm.stw;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -30,6 +29,12 @@ public class Odds {
 
     private static void show(ServerPlayer player, String name) {
         Config.Wheel wheel = Config.data.wheels().get(name);
+
+        if (!Config.usable) {
+            player.sendSystemMessage(STW.prefixed(
+                    Component.literal("Spins are paused. Tell an admin.")));
+            return;
+        }
 
         if (wheel == null) {
             player.sendSystemMessage(STW.prefixed(

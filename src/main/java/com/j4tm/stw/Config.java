@@ -87,6 +87,9 @@ public class Config {
 
     public static boolean broken = false;
 
+    // False until the file has loaded correctly since the server started
+    public static boolean usable = false;
+
     private static Reward plain(String item, int count, int weight) {
         return new Reward(item, count, weight, null);
     }
@@ -111,6 +114,7 @@ public class Config {
             }
             data = loaded;
             broken = false;
+            usable = true;
             warnMissing(loaded);
             return true;
         } catch (IOException | RuntimeException e) {

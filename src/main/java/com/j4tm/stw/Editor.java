@@ -1,5 +1,6 @@
 package com.j4tm.stw;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.HolderLookup;
@@ -19,23 +20,49 @@ import java.util.Map;
 import java.util.UUID;
 
 public class Editor {
-    private static Config.Data draft;
-    private static Config.Data base;
+    // base: the wheel as it was when editing began. edited: the unsaved version.
+    private record Draft(Config.Wheel base, Config.Wheel edited) {
+        boolean unsaved() {
+            return !edited.equals(base);
+        }
+    }
+
+    // Each admin has their own drafts, one per wheel
+    private static final Map<UUID, Map<String, Draft>> DRAFTS = new HashMap<>();
+    private static final Map<UUID, String> EDITING = new HashMap<>();
 
     public static void register() {
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+            DRAFTS.clear();
+            EDITING.clear();
+        });
         PayloadTypeRegistry.clientboundPlay().register(EditorPayload.TYPE, EditorPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(EditPayload.TYPE, EditPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(EditPayload.TYPE, (payload, context) ->
                 edit(context.player(), payload));
     }
 
-    private static final Map<UUID, String> EDITING = new HashMap<>();
-    private static Config.Data draft() {
-        if (draft == null || base != Config.data) {
-            draft = Config.data;
-            base = Config.data;
+    // Returns this admin's draft, or null if the wheel no longer exists
+    private static Draft draft(ServerPlayer player, String name) {
+        Config.Wheel saved = name == null ? null : Config.data.wheels().get(name);
+        if (saved == null) {
+            return null;
+        }
+        var mine = DRAFTS.computeIfAbsent(player.getUUID(), id -> new HashMap<>());
+        Draft draft = mine.get(name);
+        // Without changes of your own, always show the latest saved wheel
+        if (draft == null || !draft.unsaved()) {
+            draft = new Draft(saved, saved);
+            mine.put(name, draft);
         }
         return draft;
+    }
+
+    private static void discard(ServerPlayer player, String name) {
+        var mine = DRAFTS.get(player.getUUID());
+        if (mine != null) {
+            mine.remove(name);
+        }
     }
 
     private static List<Integer> visible(List<Config.Reward> rewards,
@@ -54,11 +81,17 @@ public class Editor {
     }
 
     public static void start(ServerPlayer player, String name) {
-        Config.Wheel wheel = draft().wheels().get(name);
-        if (wheel == null) {
+        if (!ServerPlayNetworking.canSend(player, EditorPayload.TYPE)) {
+            player.sendSystemMessage(STW.prefixed(Component.literal(
+                    "Install STW on your computer to use the editor.").withColor(0xFF5555)));
+            return;
+        }
+        Draft draft = draft(player, name);
+        if (draft == null) {
             tell(player, "There is no wheel called " + name + ".");
             return;
         }
+        Config.Wheel wheel = draft.edited();
         EDITING.put(player.getUUID(), name);
         open(player);
         int hidden = wheel.rewards().size()
@@ -93,16 +126,13 @@ public class Editor {
             var wheels = new LinkedHashMap<>(Config.data.wheels());
             wheels.remove(name);
             if (saveNow(player, wheels)) {
+                discard(player, name);
                 tell(player, "Deleted " + name + ".");
             }
         }
     }
 
     private static boolean saveNow(ServerPlayer player, Map<String, Config.Wheel> wheels) {
-        if (!draft().equals(Config.data)) {
-            tell(player, "Save or discard your editor changes first.");
-            return false;
-        }
         if (!Config.save(new Config.Data(Config.VERSION, wheels))) {
             tell(player, "Could not save. Check stw.json and the server log.");
             return false;
@@ -111,12 +141,12 @@ public class Editor {
     }
 
     private static void open(ServerPlayer player) {
-        Config.Data all = draft();
         String name = EDITING.get(player.getUUID());
-        Config.Wheel d = all.wheels().get(name);
-        if (d == null) {
+        Draft draft = draft(player, name);
+        if (draft == null) {
             return;
         }
+        Config.Wheel d = draft.edited();
         var stacks = new ArrayList<ItemStack>();
         var weights = new ArrayList<Integer>();
         var effects = new ArrayList<Boolean>();
@@ -135,7 +165,7 @@ public class Editor {
         }
 
         ServerPlayNetworking.send(player, new EditorPayload(name, stacks, weights, costStack,
-                d.costAmount(), d.cooldownMinutes(), !all.equals(Config.data), effects));
+                d.costAmount(), d.cooldownMinutes(), draft.unsaved(), effects));
     }
 
     private static ItemStack picked(ServerPlayer player, EditPayload payload) {
@@ -152,6 +182,25 @@ public class Editor {
         }
     }
 
+    // Publishes only this wheel, and never overwrites another admin's save
+    private static void save(ServerPlayer player, String name, Draft draft) {
+        if (!draft.base().equals(Config.data.wheels().get(name))) {
+            player.sendSystemMessage(STW.prefixed(Component.literal(
+                    "Not saved: this wheel changed while you were editing. "
+                    + "Press Discard, then redo your changes.").withColor(0xFF5555)));
+            return;
+        }
+        var wheels = new LinkedHashMap<>(Config.data.wheels());
+        wheels.put(name, draft.edited());
+        if (Config.save(new Config.Data(Config.VERSION, wheels))) {
+            discard(player, name);
+            tell(player, "Saved " + name + ".");
+        } else {
+            tell(player, Config.broken ? "Not saved. Fix stw.json, then run /stw reload."
+                    : "Could not save. Check the server log.");
+        }
+    }
+
     private static void edit(ServerPlayer player, EditPayload payload) {
         if (!player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
             return;
@@ -159,23 +208,21 @@ public class Editor {
 
         int action = payload.action();
         int index = payload.index();
-        Config.Data all = draft();
         String name = EDITING.get(player.getUUID());
-        Config.Wheel old = all.wheels().get(name);
-        if (old == null) {
+        Draft draft = draft(player, name);
+        if (draft == null) {
+            tell(player, "That wheel no longer exists.");
             return;
         }
+        Config.Wheel old = draft.edited();
 
         if (action == 12) {
-            player.sendSystemMessage(STW.prefixed(Component.literal(Config.save(all)
-                    ? "STW settings saved."
-                    : Config.broken ? "Not saved. Fix stw.json, then run /stw reload."
-                    : "Could not save. Check the server log.")));
+            save(player, name, draft);
             open(player);
             return;
         }
         if (action == 13) {
-            draft = null;
+            discard(player, name);
             open(player);
             return;
         }
@@ -264,11 +311,10 @@ public class Editor {
         } else if (unlimited) {
             tell(player, "A wheel needs a cost or a cooldown.");
         } else {
-            var wheels = new LinkedHashMap<>(all.wheels());
-            wheels.put(name, action == 11
+            Config.Wheel edited = action == 11
                     ? new Config.Wheel(minutes, costItem, cost, Config.DEFAULT_REWARDS, costStack)
-                    : new Config.Wheel(minutes, costItem, cost, rewards, costStack));
-            draft = new Config.Data(Config.VERSION, wheels);
+                    : new Config.Wheel(minutes, costItem, cost, rewards, costStack);
+            DRAFTS.get(player.getUUID()).put(name, new Draft(draft.base(), edited));
         }
         open(player);
     }
