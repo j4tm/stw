@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -24,8 +25,10 @@ public class EffectPickerScreen extends Screen {
         this.parent = parent;
     }
 
-    private void button(Component label, int x, int y, int w, Runnable run) {
-        addRenderableWidget(Button.builder(label, b -> run.run()).bounds(x, y, w, 20).build());
+    private void button(Component label, String tip, int x, int y, int w, Runnable run) {
+        addRenderableWidget(Button.builder(label, b -> run.run())
+                .tooltip(Tooltip.create(Component.literal(tip)))
+                .bounds(x, y, w, 20).build());
     }
 
     @Override
@@ -41,18 +44,18 @@ public class EffectPickerScreen extends Screen {
             Identifier id = effects.get(page * SIZE + i);
             Component name = BuiltInRegistries.MOB_EFFECT.get(id).orElseThrow()
                     .value().getDisplayName();
-            button(name, cx - 154 + (i % 2) * 156, 24 + (i / 2) * 22, 152, () -> {
+            button(name, "Add this effect (from " + id.getNamespace() + ")", cx - 154 + (i % 2) * 156, 24 + (i / 2) * 22, 152, () -> {
                 ClientPlayNetworking.send(new EditPayload(14, -1, id.toString()));
                 onClose();
             });
         }
 
-        button(Component.literal("< Page"), cx - 154, 164, 60, () -> {
+        button(Component.literal("< Page"), "Previous page", cx - 154, 164, 60, () -> {
             page--;
             rebuildWidgets();
         });
-        button(Component.literal("Back"), cx - 40, 164, 80, this::onClose);
-        button(Component.literal("Page >"), cx + 94, 164, 60, () -> {
+        button(Component.literal("Back"), "Return to the editor", cx - 40, 164, 80, this::onClose);
+        button(Component.literal("Page >"), "Next page", cx + 94, 164, 60, () -> {
             page++;
             rebuildWidgets();
         });
