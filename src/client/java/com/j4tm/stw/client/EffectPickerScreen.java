@@ -47,14 +47,21 @@ public class EffectPickerScreen extends Screen {
             });
         }
 
-        button(Component.literal("< Page"), cx - 154, 164, 60, () -> { page--; rebuildWidgets(); });
+        button(Component.literal("< Page"), cx - 154, 164, 60, () -> {
+            page--;
+            rebuildWidgets();
+        });
         button(Component.literal("Back"), cx - 40, 164, 80, this::onClose);
-        button(Component.literal("Page >"), cx + 94, 164, 60, () -> { page++; rebuildWidgets(); });
+        button(Component.literal("Page >"), cx + 94, 164, 60, () -> {
+            page++;
+            rebuildWidgets();
+        });
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
-        super.extractRenderState(graphics);
+    public void extractRenderState(GuiGraphicsExtractor graphics,
+            int mouseX, int mouseY, float a) {
+        super.extractRenderState(graphics, mouseX, mouseY, a);
         graphics.centeredText(font, "Choose an effect", width / 2, 8, 0xFFFFDD00);
     }
 

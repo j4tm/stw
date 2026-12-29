@@ -15,10 +15,8 @@ import java.util.List;
 public class WheelScreen extends Screen {
     private static final long SPIN_MS = 4000;
     private static final long CLOSE_MS = 3000;
-    private static final SoundEvent TICK =
-            SoundEvent.createVariableRangeEvent(STW.id("wheel_tick"));
-    private static final SoundEvent WIN =
-            SoundEvent.createVariableRangeEvent(STW.id("wheel_win"));
+    private static final SoundEvent TICK = SoundEvent.createVariableRangeEvent(STW.id("wheel_tick"));
+    private static final SoundEvent WIN = SoundEvent.createVariableRangeEvent(STW.id("wheel_win"));
     private final List<ItemStack> rewards;
     private final int winner;
     private final long start = System.currentTimeMillis();
@@ -33,8 +31,9 @@ public class WheelScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
-        super.extractRenderState(graphics);
+    public void extractRenderState(GuiGraphicsExtractor graphics,
+            int mouseX, int mouseY, float a) {
+        super.extractRenderState(graphics, mouseX, mouseY, a);
 
         int cx = width / 2;
         int cy = height / 2;
@@ -92,7 +91,7 @@ public class WheelScreen extends Screen {
 
     private void play(SoundEvent sound) {
         Minecraft.getInstance().getSoundManager()
-                .play(SimpleSoundInstance.forUI(Holder.direct(sound), 1.0F, 0.25F));
+                .play(SimpleSoundInstance.forUI(sound, 1.0F, 0.25F));
     }
 
     @Override

@@ -21,7 +21,8 @@ public class ItemPickerScreen extends Screen {
     private static final int COLUMNS = 9;
     private static final int SIZE = 45;
 
-    private record Entry(ItemStack stack, int slot, String id) {}
+    private record Entry(ItemStack stack, int slot, String id) {
+    }
 
     private final Screen parent;
     private final int action;
@@ -48,7 +49,7 @@ public class ItemPickerScreen extends Screen {
                 .tooltip(Tooltip.create(Component.literal(tip)))
                 .bounds(x, y, w, 20).build());
     }
-    
+
     @Override
     protected void init() {
         int left = width / 2 - 90;
@@ -69,8 +70,14 @@ public class ItemPickerScreen extends Screen {
                     () -> choose(cell)));
         }
 
-        button("<", left, 150, 20, () -> { page--; refresh(); });
-        button(">", left + 160, 150, 20, () -> { page++; refresh(); });
+        button("<", left, 150, 20, () -> {
+            page--;
+            refresh();
+        });
+        button(">", left + 160, 150, 20, () -> {
+            page++;
+            refresh();
+        });
         button(inventory ? "Show all items" : "Show my inventory", left + 24, 150, 132, () -> {
             inventory = !inventory;
             page = 0;
@@ -102,7 +109,7 @@ public class ItemPickerScreen extends Screen {
         for (int i = 0; i < SIZE; i++) {
             int index = page * SIZE + i;
             boolean used = index < shown.size();
-            cells.get(i).setVisible(used);
+            cells.get(i).visible = used;
             if (used) {
                 cells.get(i).setTooltip(Tooltip.create(shown.get(index).stack().getHoverName()));
             }
@@ -110,7 +117,8 @@ public class ItemPickerScreen extends Screen {
     }
 
     private void add(ItemStack stack, int slot, String wanted) {
-        if (stack.isEmpty()) return;
+        if (stack.isEmpty())
+            return;
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         String name = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
         if (name.contains(wanted) || id.contains(wanted)) {
@@ -120,22 +128,25 @@ public class ItemPickerScreen extends Screen {
 
     private void choose(int cell) {
         int index = page * SIZE + cell;
-        if (index >= shown.size()) return;
+        if (index >= shown.size())
+            return;
         Entry entry = shown.get(index);
         ClientPlayNetworking.send(new EditPayload(action, entry.slot(), entry.id()));
         onClose();
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
-        super.extractRenderState(graphics);
+    public void extractRenderState(GuiGraphicsExtractor graphics,
+            int mouseX, int mouseY, float a) {
+        super.extractRenderState(graphics, mouseX, mouseY, a);
         int left = width / 2 - 90;
         graphics.centeredText(font, action == 0 ? "Choose a reward" : "Choose the cost item",
                 width / 2, 6, 0xFFFFDD00);
 
         for (int i = 0; i < SIZE; i++) {
             int index = page * SIZE + i;
-            if (index >= shown.size()) break;
+            if (index >= shown.size())
+                break;
             int x = left + (i % COLUMNS) * 20 + 2;
             int y = 46 + (i / COLUMNS) * 20 + 2;
             graphics.item(shown.get(index).stack(), x, y);

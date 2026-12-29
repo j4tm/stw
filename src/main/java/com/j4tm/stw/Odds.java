@@ -3,7 +3,7 @@ package com.j4tm.stw;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.StringArgument;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -19,11 +19,11 @@ public class Odds {
                                     show(context.getSource().getPlayerOrException(), "daily");
                                     return 1;
                                 })
-                                .then(Commands.argument("wheel", StringArgument.word())
+                                .then(Commands.argument("wheel", StringArgumentType.word())
                                         .suggests(Suggest.WHEELS)
                                         .executes(context -> {
                                             show(context.getSource().getPlayerOrException(),
-                                                    StringArgument.getString(context, "wheel"));
+                                                    StringArgumentType.getString(context, "wheel"));
                                             return 1;
                                         })))));
     }

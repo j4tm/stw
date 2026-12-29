@@ -9,7 +9,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.StringArgument;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -71,26 +71,26 @@ public class STW implements ModInitializer {
                                 Editor.start(context.getSource().getPlayerOrException(), "daily");
                                 return 1;
                             })
-                            .then(Commands.argument("name", StringArgument.word()).suggests(Suggest.WHEELS)
+                            .then(Commands.argument("name", StringArgumentType.word()).suggests(Suggest.WHEELS)
                                     .executes(context -> {
                                         Editor.start(context.getSource().getPlayerOrException(),
-                                                StringArgument.getString(context, "name"));
+                                                StringArgumentType.getString(context, "name"));
                                         return 1;
                                     })))
                     .then(Commands.literal("create").requires(Commands.hasPermission(
                             new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
-                            .then(Commands.argument("name", StringArgument.word())
+                            .then(Commands.argument("name", StringArgumentType.word())
                                     .executes(context -> {
                                         Editor.create(context.getSource().getPlayerOrException(),
-                                                StringArgument.getString(context, "name"));
+                                                StringArgumentType.getString(context, "name"));
                                         return 1;
                                     })))
                     .then(Commands.literal("delete").requires(Commands.hasPermission(
                             new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
-                            .then(Commands.argument("name", StringArgument.word()).suggests(Suggest.WHEELS)
+                            .then(Commands.argument("name", StringArgumentType.word()).suggests(Suggest.WHEELS)
                                     .executes(context -> {
                                         Editor.delete(context.getSource().getPlayerOrException(),
-                                                StringArgument.getString(context, "name"));
+                                                StringArgumentType.getString(context, "name"));
                                         return 1;
                                     })))
                     .then(Commands.literal("reload").requires(Commands.hasPermission(
@@ -102,10 +102,10 @@ public class STW implements ModInitializer {
                                         () -> prefixed(Component.literal(result)), false);
                                 return 1;
                             }))
-                    .then(Commands.argument("wheel", StringArgument.word()).suggests(Suggest.WHEELS)
+                    .then(Commands.argument("wheel", StringArgumentType.word()).suggests(Suggest.WHEELS)
                             .executes(context -> {
                                 spinWheel(context.getSource().getPlayerOrException(),
-                                        StringArgument.getString(context, "wheel"));
+                                        StringArgumentType.getString(context, "wheel"));
                                 return 1;
                             })));
         });
