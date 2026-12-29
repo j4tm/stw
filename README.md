@@ -1,4 +1,4 @@
-![Inventory Financial Overview](src/main/resources/assets/stw/banner.png)
+![Spin The Wheel](src/main/resources/assets/stw/banner.png)
 
 # STW (Spin The Wheel)
 

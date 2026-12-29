@@ -64,11 +64,13 @@ public class EditorScreen extends Screen {
             button("§c§lX", "Delete this reward", cx + 133, y, 20, () -> send(1, index));
         }
 
-        button("< Page", "Previous page", cx - 154, 136, 60, () -> turn(-1));
+        button("< Page", "Previous page", cx - 154, 136, 60, () -> turn(-1))
+                .active = page > 0;
         button("Add item", "Add an item reward", cx - 90, 136, 88, () -> pick(0));
         button("Add effect", "Add a timed effect reward", cx + 2, 136, 88,
                 () -> Minecraft.getInstance().setScreenAndShow(new EffectPickerScreen(this)));
-        button("Page >", "Next page", cx + 94, 136, 60, () -> turn(1));
+        button("Page >", "Next page", cx + 94, 136, 60, () -> turn(1))
+                .active = page < pages() - 1;
 
         button("Cost -1", "Lower the price (0 is free)", cx - 154, 158, 60, () -> send(7, 0));
         button("Cost +1", "Raise the price", cx - 90, 158, 60, () -> send(8, 0));

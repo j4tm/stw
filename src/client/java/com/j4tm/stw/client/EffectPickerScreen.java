@@ -25,8 +25,8 @@ public class EffectPickerScreen extends Screen {
         this.parent = parent;
     }
 
-    private void button(Component label, String tip, int x, int y, int w, Runnable run) {
-        addRenderableWidget(Button.builder(label, b -> run.run())
+    private Button button(Component label, String tip, int x, int y, int w, Runnable run) {
+        return addRenderableWidget(Button.builder(label, b -> run.run())
                 .tooltip(Tooltip.create(Component.literal(tip)))
                 .bounds(x, y, w, 20).build());
     }
@@ -50,15 +50,17 @@ public class EffectPickerScreen extends Screen {
             });
         }
 
-        button(Component.literal("< Page"), "Previous page", cx - 154, 164, 60, () -> {
+        Button previous = button(Component.literal("< Page"), "Previous page", cx - 154, 164, 60, () -> {
             page--;
             rebuildWidgets();
         });
         button(Component.literal("Back"), "Return to the editor", cx - 40, 164, 80, this::onClose);
-        button(Component.literal("Page >"), "Next page", cx + 94, 164, 60, () -> {
+        Button next = button(Component.literal("Page >"), "Next page", cx + 94, 164, 60, () -> {
             page++;
             rebuildWidgets();
         });
+        previous.active = page > 0;
+        next.active = page < last;
     }
 
     @Override

@@ -28,6 +28,8 @@ public class ItemPickerScreen extends Screen {
     private final int action;
     private final List<Entry> shown = new ArrayList<>();
     private final List<Button> cells = new ArrayList<>();
+    private Button previous;
+    private Button next;
     private boolean inventory = false;
     private String query = "";
     private int page = 0;
@@ -70,11 +72,11 @@ public class ItemPickerScreen extends Screen {
                     () -> choose(cell)));
         }
 
-        button("<", left, 150, 20, () -> {
+        previous = button("<", left, 150, 20, () -> {
             page--;
             refresh();
         });
-        button(">", left + 160, 150, 20, () -> {
+        next = button(">", left + 160, 150, 20, () -> {
             page++;
             refresh();
         });
@@ -105,6 +107,8 @@ public class ItemPickerScreen extends Screen {
 
         int last = Math.max(0, (shown.size() - 1) / SIZE);
         page = Math.max(0, Math.min(page, last));
+        previous.active = page > 0;
+        next.active = page < last;
 
         for (int i = 0; i < SIZE; i++) {
             int index = page * SIZE + i;
