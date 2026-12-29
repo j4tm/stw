@@ -1,4 +1,4 @@
-![Spin The Wheel](src/main/resources/assets/stw/banner.png)
+![Spin The Wheel](src/main/resources/assets/stw/stw.gif)
 
 # STW (Spin The Wheel)
 
